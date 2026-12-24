@@ -1,0 +1,2 @@
+{"name":"phone","private":true,"scripts":{"sync":"npm --prefix ../web run build && cap sync"},
+"dependencies":{"@capacitor/android":"6.1.2","@capacitor/core":"6.1.2","@capacitor/ios":"6.1.2"},"devDependencies":{"@capacitor/cli":"6.1.2"}}

@@ -1,0 +1,6 @@
+body{margin:0;font:16px system-ui,sans-serif;background:#f4f6f8;color:#16202c}
+main{max-width:900px;margin:auto;padding:20px;display:grid;gap:14px}
+input,textarea,button,.btn{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid #6b7787}
+button,.btn{background:#1f3a5f;color:#fff;cursor:pointer;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.grid img,.full{width:100%;border:8px solid #fff;box-sizing:border-box;cursor:pointer}
