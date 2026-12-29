@@ -3,9 +3,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createClient, type Session } from "@supabase/supabase-js";
 import "./style.css";
 import FaceFinder from "./FaceFinder";
+import SavedFaces from "./SavedFaces";
+import { removeFace, removeImage, type SavedFace } from "./remove";
 
 const db = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
-type Photo = { id: string; family_id: string; image_key: string; photo_date: string | null; location: string | null; description: string | null; url?: string };
+type Photo = { id: string; page_id: string; family_id: string; image_key: string; photo_date: string | null; location: string | null; description: string | null; url?: string };
 const ok = <T,>(r: { data: T; error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); return r.data; };
 const values = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };
 const run = (p: Promise<unknown>) => p.catch(e => alert(e.message));
@@ -64,12 +66,17 @@ function App() {
 }
 
 function Details({ photo, close }: { photo: Photo; close: () => void }) {
-  const [names, setNames] = useState<string[]>([]);
+  const [faces, setFaces] = useState<SavedFace[]>([]);
+  const [owner, setOwner] = useState(false);
+  const names = [...new Set(faces.map(f => f.people?.full_name).filter(Boolean))];
   async function loadNames() {
-    const r = ok(await db.from("faces").select("people(full_name)").eq("photo_id", photo.id)) as any[];
-    setNames([...new Set<string>(r.map(x => x.people?.full_name).filter(Boolean))]);
+    setFaces(ok(await db.from("faces").select("id, person_id, bounding_box, people(full_name)").eq("photo_id", photo.id)) as unknown as SavedFace[]);
   }
-  useEffect(() => { run(loadNames()); }, []);
+  useEffect(() => { run(loadNames()); run((async () => {
+    const user = (await db.auth.getUser()).data.user!;
+    const me = ok(await db.from("members").select("role").eq("family_id", photo.family_id).eq("user_id", user.id).single());
+    setOwner(me?.role === "owner");
+  })()); }, []);
   async function addPerson(v: Record<string, string>) {
     const family_id = photo.family_id;
     const p = ok(await db.from("people").insert({ family_id, full_name: v.name, date_of_birth: v.dob || null, relation: v.relation || null }).select("id").single())!;
@@ -79,6 +86,7 @@ function Details({ photo, close }: { photo: Photo; close: () => void }) {
   }
   return <main><button onClick={close}>Back</button><img className="full" src={photo.url} alt="" />
     <p>{[names.join(", "), photo.location, photo.photo_date].filter(Boolean).join(" · ")}</p>
+    <SavedFaces faces={faces} url={photo.url} remove={owner ? f => run(removeFace(db, f).finally(loadNames)) : undefined} />
     <FaceFinder db={db} photo={photo} saved={() => run(loadNames())} />
     <form onSubmit={e => { const v = values(e); run((async () => { ok(await db.from("photos").update({ photo_date: v.date || null, location: v.location, description: v.description }).eq("id", photo.id).select().single()); close(); })()); }}>
       <main><h2>Photo details</h2><input name="date" type="date" aria-label="Date of photo" defaultValue={photo.photo_date ?? ""} />
@@ -87,7 +95,8 @@ function Details({ photo, close }: { photo: Photo; close: () => void }) {
     <form onSubmit={e => { const form = e.currentTarget; run(addPerson(values(e)).then(() => form.reset())); }}>
       <main><h2>Add a person</h2><input name="name" placeholder="Name" required /><input name="dob" type="date" aria-label="Date of birth" />
         <input name="relation" placeholder="Relation" />
-        <label><input type="checkbox" required /> I have consent to record this person</label><button>Add person</button></main></form></main>;
+        <label><input type="checkbox" required /> I have consent to record this person</label><button>Add person</button></main></form>
+    {owner && <button onClick={() => run(removeImage(db, photo, faces).then(done => { if (done) close(); }))}>Delete image</button>}</main>;
 }
 
 createRoot(document.getElementById("root")!).render(<App />);
