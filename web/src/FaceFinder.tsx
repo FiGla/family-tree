@@ -55,6 +55,7 @@ export default function FaceFinder({ db, photo, saved }: { db: SupabaseClient; p
         <input name="name" placeholder="Name" defaultValue={item.match?.people.full_name} required />
         <input name="dob" type="date" aria-label="Date of birth" />
         <label><input type="checkbox" required /> I have consent to record this person</label>
-        <button>Save person</button></main></form>)}
+        <button>Save person</button>
+        <button type="button" onClick={() => setList(l => l?.filter(f => f !== item))}>Dismiss</button></main></form>)}
   </main>;
 }
