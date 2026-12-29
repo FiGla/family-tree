@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient, type Session } from "@supabase/supabase-js";
 import "./style.css";
+import FaceFinder from "./FaceFinder";
 
 const db = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
 type Photo = { id: string; family_id: string; image_key: string; photo_date: string | null; location: string | null; description: string | null; url?: string };
@@ -66,7 +67,7 @@ function Details({ photo, close }: { photo: Photo; close: () => void }) {
   const [names, setNames] = useState<string[]>([]);
   async function loadNames() {
     const r = ok(await db.from("faces").select("people(full_name)").eq("photo_id", photo.id)) as any[];
-    setNames(r.map(x => x.people?.full_name).filter(Boolean));
+    setNames([...new Set<string>(r.map(x => x.people?.full_name).filter(Boolean))]);
   }
   useEffect(() => { run(loadNames()); }, []);
   async function addPerson(v: Record<string, string>) {
@@ -78,6 +79,7 @@ function Details({ photo, close }: { photo: Photo; close: () => void }) {
   }
   return <main><button onClick={close}>Back</button><img className="full" src={photo.url} alt="" />
     <p>{[names.join(", "), photo.location, photo.photo_date].filter(Boolean).join(" · ")}</p>
+    <FaceFinder db={db} photo={photo} saved={() => run(loadNames())} />
     <form onSubmit={e => { const v = values(e); run((async () => { ok(await db.from("photos").update({ photo_date: v.date || null, location: v.location, description: v.description }).eq("id", photo.id).select().single()); close(); })()); }}>
       <main><h2>Photo details</h2><input name="date" type="date" aria-label="Date of photo" defaultValue={photo.photo_date ?? ""} />
         <input name="location" placeholder="Location" defaultValue={photo.location ?? ""} />
